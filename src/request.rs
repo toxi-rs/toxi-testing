@@ -130,8 +130,7 @@ impl TestRequest {
     pub fn build_toxi(self) -> ToxiRequest {
         let request = self.build();
         let (parts, body) = request.into_parts();
-        let body = body.map_err(|e| match e {}).boxed();
-        http::Request::from_parts(parts, body)
+        http::Request::from_parts(parts, toxi_core::types::Body::new(body.map_err(|e| match e {}).boxed()))
     }
 }
 

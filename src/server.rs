@@ -65,10 +65,11 @@ where
             .map_err(|e| toxi_core::Error::InternalServerError(format!("Request failed: {:?}", e.into())))
     }
 
-    /// Send a plain HTTP test request after converting its body to Toxi's boxed body.
+    /// Send a plain HTTP test request, converting its body to Toxi's.
     pub async fn call_http(&mut self, request: http::Request<Full<Bytes>>) -> Result<ToxiResponse> {
         let (parts, body) = request.into_parts();
-        let request = http::Request::from_parts(parts, body.map_err(|e| match e {}).boxed());
+        let body = toxi_core::types::Body::new(body.map_err(|e| match e {}).boxed());
+        let request = http::Request::from_parts(parts, body);
         self.call(request).await
     }
 }
