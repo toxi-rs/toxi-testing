@@ -8,7 +8,7 @@ which remains the full documentation hub.
 
 ### Changed
 
-- Needs toxi-core 4 and toxi-db 4. Nothing else changed.
+- **Breaking:** the toxi-db dependency is gone. It was declared and never used, so every test build of every Toxi application was compiling sqlx with the Postgres, MySQL and SQLite drivers for nothing. Needs toxi-core 4.
 
 ## 3.1.1 - 2026-12-17
 
