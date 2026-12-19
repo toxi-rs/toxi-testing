@@ -5,7 +5,7 @@ use tower::Service;
 
 /// Test server for integration testing.
 ///
-/// This server is **single-threaded by design** — it holds a single `&mut` reference
+/// This server is **single-threaded by design**: it holds a single `&mut` reference
 /// to the underlying service and processes one request at a time.  For concurrent
 /// tests, create a separate `TestServer` per test function (the server is cheap to
 /// construct).

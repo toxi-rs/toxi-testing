@@ -15,11 +15,11 @@
 //! }
 //! ```
 
-/// Test request builder module — provides [`TestRequest`] and [`TestRequestError`].
+/// Test request builder module, provides [`TestRequest`] and [`TestRequestError`].
 pub mod request;
-/// Test response wrapper module — provides [`TestResponse`].
+/// Test response wrapper module, provides [`TestResponse`].
 pub mod response;
-/// Test server module — provides [`TestServer`] and [`test_router`].
+/// Test server module, provides [`TestServer`] and [`test_router`].
 pub mod server;
 
 /// Re-export [`TestRequest`] and [`TestRequestError`] at crate root.
