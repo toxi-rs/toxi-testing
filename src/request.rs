@@ -3,7 +3,6 @@ use http_body_util::Full;
 use bytes::Bytes;
 use serde::Serialize;
 use toxi_core::types::ToxiRequest;
-use http_body_util::BodyExt;
 
 /// Error type for test request construction.
 #[derive(Debug, thiserror::Error)]
@@ -130,7 +129,7 @@ impl TestRequest {
     pub fn build_toxi(self) -> ToxiRequest {
         let request = self.build();
         let (parts, body) = request.into_parts();
-        http::Request::from_parts(parts, toxi_core::types::Body::new(body.map_err(|e| match e {}).boxed()))
+        http::Request::from_parts(parts, toxi_core::types::Body::new(body))
     }
 }
 

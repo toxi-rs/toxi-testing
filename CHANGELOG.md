@@ -8,6 +8,7 @@ which remains the full documentation hub.
 
 ### Changed
 
+- Test requests build their body directly instead of boxing a `Full<Bytes>` through `Body::new`, which is one allocation less per test request and follows `Body` becoming a concrete enum in toxi-core.
 - **Breaking:** the toxi-db dependency is gone. It was declared and never used, so every test build of every Toxi application was compiling sqlx with the Postgres, MySQL and SQLite drivers for nothing. Needs toxi-core 4.
 
 ## 3.1.1 - 2026-12-17

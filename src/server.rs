@@ -1,6 +1,6 @@
 use toxi_core::{Router, ToxiRequest, ToxiResponse, Result};
 use bytes::Bytes;
-use http_body_util::{BodyExt, Full};
+use http_body_util::Full;
 use tower::Service;
 
 /// Test server for integration testing.
@@ -68,7 +68,7 @@ where
     /// Send a plain HTTP test request, converting its body to Toxi's.
     pub async fn call_http(&mut self, request: http::Request<Full<Bytes>>) -> Result<ToxiResponse> {
         let (parts, body) = request.into_parts();
-        let body = toxi_core::types::Body::new(body.map_err(|e| match e {}).boxed());
+        let body = toxi_core::types::Body::new(body);
         let request = http::Request::from_parts(parts, body);
         self.call(request).await
     }
