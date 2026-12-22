@@ -2,14 +2,46 @@ use serde::de::DeserializeOwned;
 use http::StatusCode;
 use http_body_util::BodyExt;
 
-/// Test response wrapper
+/// A response with its body already collected.
+///
+/// [`TestServer::call`](crate::TestServer::call) hands back a
+/// `ToxiResponse`, whose body is a stream that can only be read once.
+/// Passing it through [`from_toxi_response`](TestResponse::from_toxi_response)
+/// collects that stream into a `Vec<u8>`, so the status, the bytes, the
+/// text and the parsed JSON can all be read off the same value.
+///
+/// ```rust
+/// use toxi_core::StatusCode;
+/// use toxi_testing::TestResponse;
+///
+/// # #[tokio::main]
+/// # async fn main() {
+/// let raw = toxi_core::ToxiResponse::json(serde_json::json!({ "ok": true }));
+/// let response = TestResponse::from_toxi_response(raw).await;
+///
+/// response.assert_status(StatusCode::OK);
+/// assert_eq!(response.text().unwrap(), r#"{"ok":true}"#);
+///
+/// let parsed: serde_json::Value = response.json().unwrap();
+/// assert_eq!(parsed["ok"], true);
+/// # }
+/// ```
 pub struct TestResponse {
     status: StatusCode,
     body: Vec<u8>,
 }
 
 impl TestResponse {
-    /// Create a new test response
+    /// Build one from parts, without a server in the way.
+    ///
+    /// ```rust
+    /// use toxi_core::StatusCode;
+    /// use toxi_testing::TestResponse;
+    ///
+    /// let response = TestResponse::new(StatusCode::CREATED, b"made".to_vec());
+    /// assert!(response.is_success());
+    /// assert_eq!(response.body(), b"made");
+    /// ```
     pub fn new(status: StatusCode, body: Vec<u8>) -> Self {
         Self { status, body }
     }
@@ -24,7 +56,10 @@ impl TestResponse {
         &self.body
     }
 
-    /// Get body as string
+    /// The body as a `String`, or the UTF-8 error that stopped it.
+    ///
+    /// Clones the bytes. For a body that may not be UTF-8, use
+    /// [`text_lossy`](TestResponse::text_lossy).
     pub fn text(&self) -> Result<String, std::string::FromUtf8Error> {
         String::from_utf8(self.body.clone())
     }
@@ -34,7 +69,10 @@ impl TestResponse {
         String::from_utf8_lossy(&self.body).to_string()
     }
 
-    /// Deserialize JSON body
+    /// Parse the body as JSON.
+    ///
+    /// Does not look at `content-type`: the status and the headers are not
+    /// kept on this type, only the status code is.
     pub fn json<T: DeserializeOwned>(&self) -> Result<T, serde_json::Error> {
         serde_json::from_slice(&self.body)
     }
@@ -62,7 +100,15 @@ impl TestResponse {
         );
     }
 
-    /// Convert from an Toxi response for test assertions.
+    /// Collect a `ToxiResponse` body and keep its status.
+    ///
+    /// Headers are not carried over. Assert on those before converting,
+    /// off the `ToxiResponse` itself.
+    ///
+    /// # Panics
+    ///
+    /// If the body fails to collect. A body that errors mid stream is a
+    /// fault in the handler, and a panic in a test names the line.
     pub async fn from_toxi_response(response: toxi_core::ToxiResponse) -> Self {
         let response = response.into_inner();
         let status = response.status();

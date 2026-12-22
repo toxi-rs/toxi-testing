@@ -6,6 +6,13 @@ which remains the full documentation hub.
 
 ## 4.0.0 - 2026-12-18
 
+### Documentation
+
+- The README showed one request and named the remaining methods in a sentence. It now carries a complete worked test, the request builder in full including the three non panicking forms, the server including `call_http` and wrapping a middleware stack rather than a bare router, and every method on the response. 42 lines to 348, all of it compiled as doctests.
+- Documented that a handler returning `Err`, and a path with no route, both come back as `Err` out of `TestServer::call` rather than as a response with a status on it, that the wrapper is `Error::InternalServerError` so `status_code()` reads 500 whatever the handler said, and that the original variant and its message are in the error text. Also that `ToxiResponse` is not `Debug`, so the assertion is `.err().expect(..)` and not `unwrap_err`.
+- Documented that `TestServer::call` hands back a `ToxiResponse` whose body is a one-shot stream, and that `TestResponse::from_toxi_response` is what collects it so the status, bytes, text and parsed JSON can be read off one value. Headers do not survive that conversion.
+- Documented the `tokio::test` re-export: a glob import of this crate makes `#[test]` mean `#[tokio::test]`.
+
 ### Changed
 
 - Test requests build their body directly instead of boxing a `Full<Bytes>` through `Body::new`, which is one allocation less per test request and follows `Body` becoming a concrete enum in toxi-core.

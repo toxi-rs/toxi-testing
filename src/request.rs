@@ -17,7 +17,30 @@ pub enum TestRequestError {
     Build(#[from] http::Error),
 }
 
-/// Test request builder
+/// Builds a request for [`TestServer`](crate::TestServer).
+///
+/// Start with a method, add headers and a body, finish with
+/// [`build_toxi`](TestRequest::build_toxi) for a Toxi request or
+/// [`build`](TestRequest::build) for a plain `http::Request`.
+///
+/// ```rust
+/// use toxi_core::Method;
+/// use toxi_testing::TestRequest;
+///
+/// let req = TestRequest::post("/users")
+///     .header("x-api-key", "test")
+///     .json(&serde_json::json!({ "name": "ada" }))
+///     .build();
+///
+/// assert_eq!(req.method(), Method::POST);
+/// assert_eq!(req.headers()["content-type"], "application/json");
+/// ```
+///
+/// The plain methods panic on input that cannot be a header, a body or a
+/// URI, which in a test points at the line that is wrong. Where the input
+/// is generated, [`try_header`](TestRequest::try_header),
+/// [`try_json`](TestRequest::try_json) and
+/// [`try_build`](TestRequest::try_build) return [`TestRequestError`].
 pub struct TestRequest {
     method: Method,
     uri: String,
@@ -56,7 +79,14 @@ impl TestRequest {
         Self::new(Method::DELETE, uri)
     }
 
-    /// Add a header
+    /// Add a header.
+    ///
+    /// Inserts, so a second call with the same name replaces the first.
+    ///
+    /// # Panics
+    ///
+    /// If the name is not a valid header name or the value is not a valid
+    /// header value, a control character for instance.
     pub fn header(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         let name = HeaderName::from_bytes(name.into().as_bytes())
             .expect("invalid header name in TestRequest::header");
@@ -78,7 +108,15 @@ impl TestRequest {
         Ok(self)
     }
 
-    /// Set JSON body
+    /// Set a JSON body and `content-type: application/json`.
+    ///
+    /// The content type is set after serializing, so it wins over one set
+    /// with [`header`](TestRequest::header) earlier and loses to one set
+    /// after.
+    ///
+    /// # Panics
+    ///
+    /// If `body` fails to serialize.
     pub fn json<T: Serialize>(mut self, body: &T) -> Self {
         self.body = serde_json::to_vec(body).expect("failed to serialize JSON body in TestRequest::json");
         self = self.header("content-type", "application/json");
@@ -91,13 +129,18 @@ impl TestRequest {
         self.try_header("content-type", "application/json")
     }
 
-    /// Set raw body
+    /// Set the raw body. No header is set or changed.
     pub fn body(mut self, body: impl Into<Vec<u8>>) -> Self {
         self.body = body.into();
         self
     }
 
-    /// Build the request
+    /// Build a plain `http::Request`, for
+    /// [`TestServer::call_http`](crate::TestServer::call_http).
+    ///
+    /// # Panics
+    ///
+    /// If the URI does not parse.
     pub fn build(self) -> http::Request<Full<Bytes>> {
         let mut builder = http::Request::builder()
             .method(self.method)
@@ -125,7 +168,21 @@ impl TestRequest {
         Ok(builder.body(Full::new(Bytes::from(self.body)))?)
     }
 
-    /// Build an Toxi request body for direct handler/router invocation.
+    /// Build a [`ToxiRequest`], for
+    /// [`TestServer::call`](crate::TestServer::call) and for handing
+    /// straight to a tower service.
+    ///
+    /// ```rust
+    /// use toxi_testing::TestRequest;
+    ///
+    /// let req = TestRequest::get("/health").build_toxi();
+    /// assert_eq!(req.uri(), "/health");
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// If the URI does not parse. There is no `try_build_toxi`: use
+    /// [`try_build`](TestRequest::try_build) and convert the body.
     pub fn build_toxi(self) -> ToxiRequest {
         let request = self.build();
         let (parts, body) = request.into_parts();
