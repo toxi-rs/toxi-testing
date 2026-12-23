@@ -71,19 +71,20 @@ where
     ///
     /// A handler that returns `Err`, and a path the router does not match,
     /// both come back here as `Err`: nothing in this crate renders an error
-    /// into a response body. The error is wrapped in
-    /// `Error::InternalServerError` with the original variant in its
-    /// message, so `status_code()` on it reads 500 whatever the handler
-    /// said. Assert on the message.
+    /// into a response body. A Toxi [`Error`] comes back as itself, so
+    /// `err.status_code()` is the status the handler meant and a 404 can be
+    /// asserted on. A service with an error type of its own is wrapped in
+    /// `Error::InternalServerError` carrying its Debug text.
+    ///
+    /// [`Error`]: toxi_core::Error
     pub async fn call(&mut self, request: ToxiRequest) -> Result<ToxiResponse> {
         use tower::ServiceExt;
-        self.service
+        let service = self
+            .service
             .ready()
             .await
-            .map_err(|e| toxi_core::Error::InternalServerError(format!("Service not ready: {:?}", e.into())))?
-            .call(request)
-            .await
-            .map_err(|e| toxi_core::Error::InternalServerError(format!("Request failed: {:?}", e.into())))
+            .map_err(|e| wrap("Service not ready", e))?;
+        service.call(request).await.map_err(|e| wrap("Request failed", e))
     }
 
     /// Send a plain HTTP test request, converting its body to Toxi's.
@@ -95,7 +96,61 @@ where
     }
 }
 
+/// Keep a Toxi error as itself; describe anything else.
+///
+/// The service bound is `Into<Box<dyn Error>>`, so the concrete type is
+/// gone by the time we see it. Boxing and downcasting is how the original
+/// variant, and its status, survive the trip.
+fn wrap<E>(context: &str, err: E) -> toxi_core::Error
+where
+    E: Into<Box<dyn std::error::Error + Send + Sync>>,
+{
+    let boxed: Box<dyn std::error::Error + Send + Sync> = err.into();
+    match boxed.downcast::<toxi_core::Error>() {
+        Ok(error) => *error,
+        Err(other) => toxi_core::Error::InternalServerError(format!("{context}: {other:?}")),
+    }
+}
+
 /// Helper to test a router
 pub fn test_router(router: Router) -> TestServer<Router> {
     TestServer::new(router)
+}
+
+#[cfg(test)]
+mod error_passthrough {
+    use super::*;
+    use toxi_core::{Error, Request, Response, StatusCode};
+
+    async fn missing(_req: Request) -> Result<Response> {
+        Err(Error::NotFound("widget".into()))
+    }
+
+    #[tokio::test]
+    async fn a_handler_error_keeps_its_status() {
+        let mut router = Router::new();
+        router.get("/widget", missing);
+        let mut server = test_router(router);
+
+        let Err(err) = server.call(crate::TestRequest::get("/widget").build_toxi()).await
+        else {
+            panic!("the handler returned Err; the harness did not");
+        };
+
+        assert_eq!(err.status_code(), StatusCode::NOT_FOUND);
+        assert!(matches!(err, Error::NotFound(_)), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn an_unrouted_path_keeps_its_status() {
+        let router = Router::new();
+        let mut server = test_router(router);
+
+        let Err(err) = server.call(crate::TestRequest::get("/nowhere").build_toxi()).await
+        else {
+            panic!("no route matches, so this is not an Ok");
+        };
+
+        assert_eq!(err.status_code(), StatusCode::NOT_FOUND);
+    }
 }

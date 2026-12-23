@@ -46,8 +46,9 @@
 //! Nothing in this crate is the part of the server that renders an error as
 //! a response body, so a handler that returns `Err`, and a path with no
 //! route, both come back as `Err` from [`TestServer::call`] rather than as a
-//! response with a 4xx on it. The message carries the original variant.
-//! The README works through it.
+//! response with a 4xx on it. The error is the one the handler returned, so
+//! `err.status_code()` reads the status it meant. The README works through
+//! it.
 //!
 //! [`Router`]: toxi_core::Router
 

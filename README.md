@@ -222,7 +222,7 @@ nothing here is the part of the server that turns an error into a response
 body:
 
 ```rust
-# use toxi_core::{Error, Request, Response, Result, Router};
+# use toxi_core::{Error, Request, Response, Result, Router, StatusCode};
 # use toxi_testing::{test_router, TestRequest};
 async fn rejects(_req: Request) -> Result<Response> {
     Err(Error::BadRequest("name is required".into()))
@@ -240,8 +240,9 @@ let err = server
     .err()
     .expect("the handler rejected it");
 
-// the original variant is in the message
-assert!(err.to_string().contains("BadRequest"));
+// the error is the one the handler returned, so match it or read its status
+assert!(matches!(err, Error::BadRequest(_)));
+assert_eq!(err.status_code(), StatusCode::BAD_REQUEST);
 assert!(err.to_string().contains("name is required"));
 
 // and a route that does not exist lands in the same place
@@ -250,7 +251,7 @@ let err = server
     .await
     .err()
     .expect("no such route");
-assert!(err.to_string().contains("NotFound"));
+assert_eq!(err.status_code(), StatusCode::NOT_FOUND);
 # }
 ```
 
@@ -258,11 +259,11 @@ assert!(err.to_string().contains("NotFound"));
 bound `unwrap_err` needs is not satisfied. `.err().expect(..)` reads about
 the same and compiles.
 
-`call` wraps whatever the service returned in
-`Error::InternalServerError`, so `err.status_code()` on the value you get
-back is `500` whatever the handler said. Assert on the message, which
-carries the original variant and its text, or call the handler function
-directly when the status is the point of the test.
+A Toxi `Error` comes back out of `call` as itself, so `err.status_code()`
+is the status the handler meant and `matches!` on the variant works. A
+service whose error type is its own, which a tower layer over the router
+may have, is wrapped in `Error::InternalServerError` carrying its Debug
+text, because there is no status to read off it.
 
 ## TestResponse
 
