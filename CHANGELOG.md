@@ -12,9 +12,14 @@ which remains the full documentation hub.
 
 ### Changed
 
-- **Breaking:** needs toxi-core 4. The toxi-db and async-trait dependencies are removed, so test builds no longer compile database drivers.
+- **Breaking:** needs toxi-core 4. The toxi-db and async-trait dependencies are removed, so test builds no longer compile database drivers. If a test uses toxi-db, add it to your own `[dev-dependencies]`.
 - `TestServer::call` returns the handler's own `toxi_core::Error`, so `err.status_code()` and `matches!` on the variant work in tests. An error type from another layer is wrapped in `Error::InternalServerError`.
 - Test request bodies are built directly as a toxi-core `Body`.
+- The minimum supported Rust version is now 1.89.
+
+### Fixed
+
+- A 404 or other handler error can be asserted on by status. 3.x turned every error from `TestServer::call` into a 500.
 
 ### Documentation
 
