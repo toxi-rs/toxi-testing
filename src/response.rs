@@ -1,14 +1,12 @@
 use serde::de::DeserializeOwned;
-use http::StatusCode;
+use http::{HeaderMap, StatusCode};
 use http_body_util::BodyExt;
 
-/// A response with its body already collected.
+/// A response with its body already read, ready to assert on.
 ///
-/// [`TestServer::call`](crate::TestServer::call) hands back a
-/// `ToxiResponse`, whose body is a stream that can only be read once.
-/// Passing it through [`from_toxi_response`](TestResponse::from_toxi_response)
-/// collects that stream into a `Vec<u8>`, so the status, the bytes, the
-/// text and the parsed JSON can all be read off the same value.
+/// Build one from what [`TestServer::call`](crate::TestServer::call)
+/// returns with [`from_toxi_response`](TestResponse::from_toxi_response).
+/// The status, headers and body can then be read as often as you like.
 ///
 /// ```rust
 /// use toxi_core::StatusCode;
@@ -24,10 +22,12 @@ use http_body_util::BodyExt;
 ///
 /// let parsed: serde_json::Value = response.json().unwrap();
 /// assert_eq!(parsed["ok"], true);
+/// assert_eq!(response.header("content-type"), Some("application/json"));
 /// # }
 /// ```
 pub struct TestResponse {
     status: StatusCode,
+    headers: HeaderMap,
     body: Vec<u8>,
 }
 
@@ -43,7 +43,50 @@ impl TestResponse {
     /// assert_eq!(response.body(), b"made");
     /// ```
     pub fn new(status: StatusCode, body: Vec<u8>) -> Self {
-        Self { status, body }
+        Self {
+            status,
+            headers: HeaderMap::new(),
+            body,
+        }
+    }
+
+    /// Replace the headers. Mostly for building one by hand.
+    ///
+    /// ```rust
+    /// use toxi_core::StatusCode;
+    /// use toxi_testing::TestResponse;
+    ///
+    /// let mut headers = http::HeaderMap::new();
+    /// headers.insert("x-request-id", "abc".parse().unwrap());
+    /// let response = TestResponse::new(StatusCode::OK, Vec::new()).with_headers(headers);
+    /// assert_eq!(response.header("x-request-id"), Some("abc"));
+    /// ```
+    pub fn with_headers(mut self, headers: HeaderMap) -> Self {
+        self.headers = headers;
+        self
+    }
+
+    /// All response headers.
+    pub fn headers(&self) -> &HeaderMap {
+        &self.headers
+    }
+
+    /// The first value of a header, as text.
+    ///
+    /// Names are case insensitive. `None` if the header is missing or its
+    /// value is not visible ASCII; use [`headers`](TestResponse::headers)
+    /// for raw bytes or repeated headers.
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.get(name).and_then(|v| v.to_str().ok())
+    }
+
+    /// Assert a header has this value.
+    pub fn assert_header(&self, name: &str, expected: &str) {
+        assert_eq!(
+            self.header(name),
+            Some(expected),
+            "expected header {name}: {expected}"
+        );
     }
 
     /// Get status code
@@ -69,10 +112,7 @@ impl TestResponse {
         String::from_utf8_lossy(&self.body).to_string()
     }
 
-    /// Parse the body as JSON.
-    ///
-    /// Does not look at `content-type`: the status and the headers are not
-    /// kept on this type, only the status code is.
+    /// Parse the body as JSON. Does not check `content-type`.
     pub fn json<T: DeserializeOwned>(&self) -> Result<T, serde_json::Error> {
         serde_json::from_slice(&self.body)
     }
@@ -100,25 +140,20 @@ impl TestResponse {
         );
     }
 
-    /// Collect a `ToxiResponse` body and keep its status.
-    ///
-    /// Headers are not carried over. Assert on those before converting,
-    /// off the `ToxiResponse` itself.
+    /// Read a `ToxiResponse` body, keeping its status and headers.
     ///
     /// # Panics
     ///
     /// If the body fails to collect. A body that errors mid stream is a
     /// fault in the handler, and a panic in a test names the line.
     pub async fn from_toxi_response(response: toxi_core::ToxiResponse) -> Self {
-        let response = response.into_inner();
-        let status = response.status();
-        let body = response.into_body();
+        let (parts, body) = response.into_inner().into_parts();
         let bytes = body
             .collect()
             .await
             .expect("failed to collect response body")
             .to_bytes();
-        Self::new(status, bytes.to_vec())
+        Self::new(parts.status, bytes.to_vec()).with_headers(parts.headers)
     }
 }
 
@@ -140,5 +175,15 @@ mod tests {
         let test_response = TestResponse::from_toxi_response(response).await;
         assert_eq!(test_response.status(), StatusCode::OK);
         assert_eq!(test_response.text().expect("text"), "hello");
+    }
+
+    #[tokio::test]
+    async fn from_toxi_response_keeps_headers() {
+        let mut response = toxi_core::ToxiResponse::text("hello");
+        response.headers_mut().insert("X-Trace", "t1".parse().unwrap());
+        let test_response = TestResponse::from_toxi_response(response).await;
+        assert_eq!(test_response.header("x-trace"), Some("t1"));
+        test_response.assert_header("X-TRACE", "t1");
+        assert_eq!(test_response.header("missing"), None);
     }
 }

@@ -6,6 +6,10 @@ which remains the full documentation hub.
 
 ## 4.0.0 - 2026-12-18
 
+### Added
+
+- `TestResponse` keeps the response headers: `header(name)`, `headers()`, `assert_header(name, value)` and `with_headers(map)`.
+
 ### Changed
 
 - **Breaking:** needs toxi-core 4. The toxi-db and async-trait dependencies are removed, so test builds no longer compile database drivers.

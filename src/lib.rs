@@ -37,8 +37,8 @@
 //! - [`TestServer`] calls any tower `Service<ToxiRequest, Response =
 //!   ToxiResponse>`, so you can test a bare [`Router`] or a full stack.
 //!   [`test_router`] is the shorthand for a `Router`.
-//! - [`TestResponse`] holds the status and the body, read once, so you can
-//!   check the bytes, the text and the parsed JSON.
+//! - [`TestResponse`] holds the status, headers and body, read once, so you
+//!   can check headers, the bytes, the text and the parsed JSON.
 //!
 //! # Errors come back as `Err`
 //!

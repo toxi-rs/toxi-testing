@@ -145,7 +145,7 @@ response types, so you can test your router with its layers on:
 
 ```rust
 use toxi_core::{Request, Response, Result, Router, ToxiResponse};
-use toxi_testing::{TestRequest, TestServer};
+use toxi_testing::{TestRequest, TestResponse, TestServer};
 use tower::ServiceExt;
 
 async fn hello(_req: Request) -> Result<Response> {
@@ -164,13 +164,16 @@ let stack = router.map_response(|mut res: ToxiResponse| {
 
 let mut server = TestServer::new(stack);
 let raw = server.call(TestRequest::get("/").build_toxi()).await.unwrap();
-assert_eq!(raw.headers()["x-stack"], "1");
+let response = TestResponse::from_toxi_response(raw).await;
+
+assert_eq!(response.header("x-stack"), Some("1"));
+response.assert_header("content-type", "text/plain");
 # }
 ```
 
-Check headers on the raw response from `call`, as above. `TestResponse`
-keeps only the status and body. Add `tower` (and any middleware crate you
-use) to your own dev-dependencies.
+`header(name)` returns the first value as text, ignoring case in the name.
+`headers()` gives the full `HeaderMap`. Add `tower` (and any middleware
+crate you use) to your own dev-dependencies.
 
 ## Feature flags
 
@@ -184,7 +187,7 @@ real listener.
 
 ## More
 
-- [docs/reference.md](docs/reference.md): every method on `TestRequest`,
+- [docs/reference.md](https://github.com/toxi-rs/toxi-testing/blob/main/docs/reference.md): every method on `TestRequest`,
   `TestServer` and `TestResponse`, and the non panicking builders.
 
 [Docs](https://rust-toxi.dev/docs/toxi-testing) ·

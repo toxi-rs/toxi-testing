@@ -126,6 +126,9 @@ assert_eq!(parsed["ok"], true);
 | `TestResponse::from_toxi_response(raw).await` | reads the body; panics if the body errors |
 | `TestResponse::new(status, body)` | builds one by hand, handy for testing your own helpers |
 | `status()` | `StatusCode` |
+| `header(name)` | `Option<&str>`, the first value; name is case insensitive |
+| `headers()` | `&HeaderMap` |
+| `with_headers(map)` | replaces the headers, for one built by hand |
 | `body()` | `&[u8]` |
 | `text()` | `Result<String, FromUtf8Error>` |
 | `text_lossy()` | `String`, invalid UTF-8 replaced |
@@ -133,8 +136,10 @@ assert_eq!(parsed["ok"], true);
 | `is_success()` | `true` for 2xx |
 | `assert_status(expected)` | panics with both statuses if they differ |
 | `assert_success()` | panics with the status if it is not 2xx |
+| `assert_header(name, value)` | panics if the header is missing or differs |
 
-Headers are not kept. Read them from the `ToxiResponse` before converting.
+`header` returns `None` for a value that is not visible ASCII. Use
+`headers()` for raw bytes or repeated headers.
 
 ## The `test` re-export
 
