@@ -1,9 +1,8 @@
-//! In-process testing for Toxi applications.
+//! Test a Toxi app without starting a server.
 //!
-//! Build a request with [`TestRequest`], hand it to a [`TestServer`] wrapped
-//! round your router or your whole middleware stack, and collect the answer
-//! into a [`TestResponse`] to assert on. No socket is opened and no server
-//! task is spawned, so a test is as fast as a function call.
+//! Build a request with [`TestRequest`], send it through a [`TestServer`]
+//! wrapping your router or your whole middleware stack, and read the answer
+//! into a [`TestResponse`] to assert on. No port is opened.
 //!
 //! ```rust
 //! use toxi_core::{Request, Response, Result, Router, StatusCode};
@@ -32,29 +31,33 @@
 //!
 //! # What goes where
 //!
-//! - [`TestRequest`] builds the request. The plain methods panic on bad
-//!   input, which is what you want in a test; `try_header`, `try_json` and
-//!   `try_build` return [`TestRequestError`] instead.
+//! - [`TestRequest`] builds the request. `header`, `json` and `build` panic
+//!   on bad input; `try_header`, `try_json` and `try_build` return
+//!   [`TestRequestError`] instead.
 //! - [`TestServer`] calls any tower `Service<ToxiRequest, Response =
-//!   ToxiResponse>`, so the thing under test can be a bare [`Router`] or a
-//!   full stack. [`test_router`] is the shorthand for a `Router`.
-//! - [`TestResponse`] collects the streamed body once so you can read the
-//!   status, the bytes, the text and the parsed JSON from the same value.
+//!   ToxiResponse>`, so you can test a bare [`Router`] or a full stack.
+//!   [`test_router`] is the shorthand for a `Router`.
+//! - [`TestResponse`] holds the status and the body, read once, so you can
+//!   check the bytes, the text and the parsed JSON.
 //!
-//! # A handler error is an `Err`
+//! # Errors come back as `Err`
 //!
-//! Nothing in this crate is the part of the server that renders an error as
-//! a response body, so a handler that returns `Err`, and a path with no
-//! route, both come back as `Err` from [`TestServer::call`] rather than as a
-//! response with a 4xx on it. The error is the one the handler returned, so
-//! `err.status_code()` reads the status it meant. The README works through
-//! it.
+//! A handler that returns `Err`, and a path with no route, come back as
+//! `Err` from [`TestServer::call`], not as a response with an error status.
+//! The error is the one the handler returned, so `err.status_code()` and
+//! `matches!` on the variant both work.
 //!
 //! [`Router`]: toxi_core::Router
 
+/// The README and the pages under `docs/` are compiled by `cargo test --doc`.
 #[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-pub struct ReadmeExamples;
+mod prose {
+    #[doc = include_str!("../README.md")]
+    pub struct Readme;
+
+    #[doc = include_str!("../docs/reference.md")]
+    pub struct Reference;
+}
 
 /// Test request builder module, provides [`TestRequest`] and [`TestRequestError`].
 pub mod request;
@@ -72,8 +75,6 @@ pub use server::{TestServer, test_router};
 
 /// Re-export of `tokio::test`, so a glob import makes `#[test]` async.
 ///
-/// `use toxi_testing::*;` brings this into scope and `#[test]` then resolves
-/// to it rather than to the one in the prelude. Convenient, and easy to
-/// misread six months later: importing names explicitly and writing
-/// `#[tokio::test]` says the same thing out loud.
+/// With `use toxi_testing::*;` in scope, `#[test]` means `#[tokio::test]`.
+/// Writing `#[tokio::test]` yourself is clearer.
 pub use tokio::test;
