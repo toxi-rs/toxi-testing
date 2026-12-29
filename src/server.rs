@@ -5,9 +5,9 @@ use tower::Service;
 
 /// Calls a tower service in process, with no socket in the way.
 ///
-/// Wraps anything that is a `Service<ToxiRequest, Response = ToxiResponse>`
-/// and `Clone`, which a [`Router`] is and a middleware stack over one also
-/// is. [`test_router`] is the shorthand for the bare router case.
+/// Wraps anything that is a `Service<ToxiRequest>` and `Clone` whose
+/// response is a [`ToxiResponse`] or an `http::Response<B>`: a [`Router`],
+/// or a router under toxi, tower or tower-http layers. [`test_router`] is the shorthand for the bare router case.
 ///
 /// This server is **single-threaded by design**: it holds a single `&mut` reference
 /// to the underlying service and processes one request at a time.  For concurrent
@@ -54,7 +54,8 @@ where
 
 impl<S> TestServer<S>
 where
-    S: Service<ToxiRequest, Response = ToxiResponse> + Clone + Send + 'static,
+    S: Service<ToxiRequest> + Clone + Send + 'static,
+    S::Response: toxi_core::service::IntoServiceResponse,
     S::Error: Into<Box<dyn std::error::Error + Send + Sync>>,
     S::Future: Send,
 {
@@ -84,7 +85,11 @@ where
             .ready()
             .await
             .map_err(|e| wrap("Service not ready", e))?;
-        service.call(request).await.map_err(|e| wrap("Request failed", e))
+        service
+            .call(request)
+            .await
+            .map(toxi_core::service::IntoServiceResponse::into_service_response)
+            .map_err(|e| wrap("Request failed", e))
     }
 
     /// Send a plain HTTP test request, converting its body to Toxi's.

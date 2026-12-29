@@ -139,11 +139,13 @@ failure to say what you expected.
 
 ## Test a middleware stack
 
-`TestServer::new` takes any tower service built on Toxi's request and
-response types, so you can test your router with its layers on:
+`TestServer::new` takes any tower service over Toxi's request whose
+response is a `Response` or an `http::Response`, so you can test your
+router with its toxi, tower or tower-http layers on:
 
 ```rust
-use toxi_core::{Request, Response, Result, Router, ToxiResponse};
+use toxi_core::service::HttpResponse;
+use toxi_core::{Request, Response, Result, Router};
 use toxi_testing::{TestRequest, TestResponse, TestServer};
 use tower::ServiceExt;
 
@@ -156,7 +158,9 @@ let mut router = Router::new();
 router.get("/", hello);
 
 // Any layer works here; this one adds a header.
-let stack = router.map_response(|mut res: ToxiResponse| {
+// A router answers http::Response<Body> as a tower service. It takes a
+// request with any body, so name the request type for ServiceExt.
+let stack = ServiceExt::<Request>::map_response(router, |mut res: HttpResponse| {
     res.headers_mut().insert("x-stack", "1".parse().unwrap());
     res
 });

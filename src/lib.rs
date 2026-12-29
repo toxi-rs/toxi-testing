@@ -34,8 +34,9 @@
 //! - [`TestRequest`] builds the request. `header`, `json` and `build` panic
 //!   on bad input; `try_header`, `try_json` and `try_build` return
 //!   [`TestRequestError`] instead.
-//! - [`TestServer`] calls any tower `Service<ToxiRequest, Response =
-//!   ToxiResponse>`, so you can test a bare [`Router`] or a full stack.
+//! - [`TestServer`] calls any tower `Service<ToxiRequest>` whose response
+//!   is a `ToxiResponse` or an `http::Response`, so you can test a bare
+//!   [`Router`] or a full stack, tower-http layers included.
 //!   [`test_router`] is the shorthand for a `Router`.
 //! - [`TestResponse`] holds the status, headers and body, read once, so you
 //!   can check headers, the bytes, the text and the parsed JSON.
