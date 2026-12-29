@@ -121,8 +121,7 @@ let mut server = test_router(router);
 let err = server
     .call(TestRequest::post("/users").build_toxi())
     .await
-    .err()
-    .expect("the handler rejected it");
+    .unwrap_err();
 assert!(matches!(err, Error::BadRequest(_)));
 assert_eq!(err.status_code(), StatusCode::BAD_REQUEST);
 
@@ -135,8 +134,8 @@ assert_eq!(err.status_code(), StatusCode::NOT_FOUND);
 # }
 ```
 
-Use `.err().expect(..)` here. `unwrap_err` does not compile, because the
-response type is not `Debug`.
+`unwrap_err` works here, and so does `.err().expect(..)` when you want the
+failure to say what you expected.
 
 ## Test a middleware stack
 
