@@ -66,7 +66,8 @@ assert_eq!(request.headers()["content-type"], "application/json");
 
 ## TestServer
 
-Wraps any `Clone` tower `Service<ToxiRequest, Response = ToxiResponse>`.
+Wraps any `Clone` tower `Service<ToxiRequest>` whose response is a
+`ToxiResponse` or an `http::Response<B>`.
 
 | Call | Does |
 |---|---|
