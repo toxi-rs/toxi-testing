@@ -22,7 +22,7 @@ Test responses keep their headers, with assertions for them.
 
 ### Fixed
 
-- A 404 or other handler error can be asserted on by status. 3.x turned every error from `TestServer::call` into a 500.
+- A 404 or other handler error can be asserted on by its own status.
 
 ### Documentation
 
