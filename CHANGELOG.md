@@ -6,6 +6,8 @@ which remains the full documentation hub.
 
 ## 4.0.0 - 2026-12-18
 
+Test responses keep their headers, with assertions for them.
+
 ### Added
 
 - `TestResponse` keeps the response headers: `header(name)`, `headers()`, `assert_header(name, value)` and `with_headers(map)`.
